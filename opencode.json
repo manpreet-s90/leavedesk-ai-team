@@ -1,0 +1,10 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permission": {
+    "bash": "allow",
+    "edit": "allow"
+  },
+  "mcp": {
+    "atlassian": { "type": "remote", "url": "https://mcp.atlassian.com/v2/mcp", "enabled": true }
+  }
+}
