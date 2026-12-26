@@ -1,0 +1,63 @@
+# LeaveDesk
+
+LeaveDesk is a leave management backend for employees, managers, and HR, built with Java 21 and Spring Boot 3.5.16 on PostgreSQL with Flyway migrations. Today it implements only leave-type management from story `SCRUM-5`: seeded `CASUAL`, `SICK`, and `EARNED` types, list/create/update endpoints, JWT role authorization, and RFC 7807 problem-details errors; there is no delete operation.
+
+## What you need
+
+- Java 21 (`pom.xml`: `<java.version>21</java.version>`)
+- Maven (no version pinned in the project)
+- Docker, to run the PostgreSQL 17 container (`docker-compose.yml`: `postgres:17-alpine`) and Testcontainers in tests
+
+## Start it
+
+Environment variables (names from `docker-compose.yml` and `src/main/resources/application.yml`; defaults shown where the files define them):
+
+- `POSTGRES_PASSWORD` — required by `docker-compose.yml`, no default.
+- `POSTGRES_DB` — default `leavedesk`.
+- `POSTGRES_USER` — default `leavedesk`.
+- `POSTGRES_PORT` — default `5432`.
+- `SPRING_DATASOURCE_URL` — default `jdbc:postgresql://localhost:5432/leavedesk`.
+- `SPRING_DATASOURCE_USERNAME` — defaults to `POSTGRES_USER` or `leavedesk`.
+- `SPRING_DATASOURCE_PASSWORD` — defaults to `POSTGRES_PASSWORD` or empty.
+- `JWT_ISSUER` — optional issuer check for local test tokens; empty by default.
+- `JWT_JWK_SET_URI` — declared in configuration for future JWKS use; empty by default and not used yet.
+- `JWT_TEST_SIGNING_KEY` — required to start the app; a local HS256 test signing key of at least 32 bytes.
+
+Set `POSTGRES_PASSWORD` and `JWT_TEST_SIGNING_KEY` in your shell, then from the project root run:
+
+```sh
+docker compose up -d
+mvn spring-boot:run
+```
+
+## Run the tests
+
+```sh
+mvn clean verify
+```
+
+`clean` removes previously compiled classes and generated files so a stale build cannot hide a problem. Docker must be running because the tests use Testcontainers to start PostgreSQL; without it `mvn clean verify` cannot pass.
+
+## API
+
+| Method | Path | Who may call it |
+|---|---|---|
+| `GET` | `/api/v1/leave-types` | Authenticated `EMPLOYEE`, `MANAGER`, or `HR` |
+| `POST` | `/api/v1/hr/leave-types` | Authenticated `HR` |
+| `PUT` | `/api/v1/hr/leave-types/{leaveTypeId}` | Authenticated `HR` |
+
+## Known limits
+
+From `docs/runs/SCRUM-5-verification.md`:
+
+- There is no real login service yet. Authentication uses a local HS256 test signing key only; the real JWT issuer, claims, and key management remain a decided-later item.
+- No end-to-end HTTP test for create/update happy paths against a real running app: only the repository IT uses real PostgreSQL, controller and security tests use MockMvc, and one real-HTTP IT covers unauthenticated `GET` returning 401.
+- The `mvn spring-boot:run` smoke check and `docker compose up -d` runtime smoke were not re-run in the verification step; runtime smoke was covered by earlier plan steps.
+- Duplicate-create concurrency is covered by a service unit test and a database unique constraint, but there is no multi-threaded integration race test.
+- `active` defaulting is covered at service and controller level; the repository test does not assert a database default beyond `DEFAULT TRUE` in the schema.
+- Overall branch coverage is 58%, below overall line coverage, because error and infrastructure branches outside the SCRUM-5 service gate are not fully exercised. The enforced service line coverage gate (>= 80%) passes at 100%.
+- No deletion endpoint is exposed (405) and migrations do not delete seeded rows, but there is no database-level guard against manual out-of-band deletion.
+
+## How the AI team works
+
+An Orchestrator drives a pipeline of specialist agents (Product Analyst, Architect, Story Writer, Story Analyst, Planner, Implementer, Test Writer, Test Runner, Doc Writer, Git Agent, PR Author, PR Reviewer, Review Fixer, Deployer), with human approval gates after the SDD, after PR review, and before deployment. Every change traces to a Jira story key such as `SCRUM-5`. See [AGENTS.md](AGENTS.md) and [agents/](agents/).
