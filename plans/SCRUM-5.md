@@ -1,6 +1,7 @@
 # Implementation Plan — SCRUM-5: HR manages leave types
 
-Status: Committed — next: pull request
+Status: In review
+Pull request: #1 — https://github.com/manpreet-s90/leavedesk-ai-team/pull/1
 
 **Story:** SCRUM-5 (Jira, 11 refined acceptance criteria, updated 2026-12-24)
 **Sources:** `AGENTS.md`, `profiles/java-spring.md`, `docs/sdd.md` (§3, §4, §5, §7, §8, §10, §11), `docs/adr/0001`–`0003`, `docs/stories/SCRUM-5-analysis.md`, `docs/approvals/SCRUM-5-refinement.md`, Jira `SCRUM-5` (read-only).
