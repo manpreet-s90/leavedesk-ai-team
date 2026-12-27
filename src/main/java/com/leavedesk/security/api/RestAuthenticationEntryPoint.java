@@ -1,6 +1,7 @@
-package com.leavedesk.error.api;
+package com.leavedesk.security.api;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.leavedesk.error.api.ProblemDetails;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;

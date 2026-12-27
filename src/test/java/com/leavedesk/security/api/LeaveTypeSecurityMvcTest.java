@@ -101,6 +101,18 @@ class LeaveTypeSecurityMvcTest {
     }
 
     @Test
+    void authenticatedRequestToUnmatchedPathReturns403Problem() throws Exception {
+        mockMvc.perform(get("/api/v1/unconfigured").with(jwtWithRoles("HR")))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("about:blank"))
+                .andExpect(jsonPath("$.title").value("Forbidden"))
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.detail").value("Access denied"))
+                .andExpect(jsonPath("$.instance").value("/api/v1/unconfigured"));
+    }
+
+    @Test
     void hrWritesWithoutJwtReturn401Problem() throws Exception {
         mockMvc.perform(post("/api/v1/hr/leave-types")
                         .contentType(MediaType.APPLICATION_JSON)

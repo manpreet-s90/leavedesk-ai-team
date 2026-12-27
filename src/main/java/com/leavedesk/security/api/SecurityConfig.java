@@ -1,8 +1,7 @@
 package com.leavedesk.security.api;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.leavedesk.error.api.RestAccessDeniedHandler;
-import com.leavedesk.error.api.RestAuthenticationEntryPoint;
+import jakarta.servlet.DispatcherType;
 import java.nio.charset.StandardCharsets;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -88,10 +87,11 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/leave-types")
                             .hasAnyRole("EMPLOYEE", "MANAGER", "HR")
                         .requestMatchers("/api/v1/hr/leave-types/**").hasRole("HR")
-                        .anyRequest().authenticated())
+                        .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler)

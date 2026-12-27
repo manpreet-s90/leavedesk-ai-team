@@ -2,7 +2,6 @@ package com.leavedesk.security.api;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
@@ -19,7 +18,6 @@ public class JwtRoleConverter implements Converter<Jwt, AbstractAuthenticationTo
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
         List<GrantedAuthority> authorities = extractRoles(jwt.getClaim("roles")).stream()
-                .map(role -> role.trim().toUpperCase(Locale.ROOT))
                 .filter(SUPPORTED_ROLES::contains)
                 .map(role -> (GrantedAuthority) new SimpleGrantedAuthority("ROLE_" + role))
                 .toList();
@@ -34,7 +32,7 @@ public class JwtRoleConverter implements Converter<Jwt, AbstractAuthenticationTo
                     .toList();
         }
         if (rolesClaim instanceof String value) {
-            return List.of(value.split(","));
+            return List.of(value);
         }
         return List.of();
     }

@@ -46,4 +46,30 @@ class JwtRoleConverterTest {
                         .map(GrantedAuthority::getAuthority)
                         .collect(Collectors.toSet()));
     }
+
+    @Test
+    void roleListAcceptsOnlyExactRoleNames() {
+        assertEquals(Set.of("ROLE_EMPLOYEE", "ROLE_MANAGER"),
+                authoritiesForRolesClaim(List.of("EMPLOYEE", "hr", " HR ", "HR,MANAGER", "MANAGER")));
+    }
+
+    @Test
+    void singleRoleTextAcceptsOnlyExactRoleName() {
+        assertEquals(Set.of("ROLE_HR"), authoritiesForRolesClaim("HR"));
+        assertEquals(Set.of(), authoritiesForRolesClaim("hr"));
+        assertEquals(Set.of(), authoritiesForRolesClaim(" HR "));
+        assertEquals(Set.of(), authoritiesForRolesClaim("HR,MANAGER"));
+    }
+
+    private static Set<String> authoritiesForRolesClaim(Object rolesClaim) {
+        Jwt jwt = Jwt.withTokenValue("test-token")
+                .header("alg", "HS256")
+                .subject("employee-1")
+                .claim("roles", rolesClaim)
+                .build();
+
+        return new JwtRoleConverter().convert(jwt).getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .collect(Collectors.toSet());
+    }
 }

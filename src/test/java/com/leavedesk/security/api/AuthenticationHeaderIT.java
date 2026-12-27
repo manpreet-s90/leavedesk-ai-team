@@ -70,4 +70,18 @@ class AuthenticationHeaderIT {
         assertEquals("Bearer", response.headers().firstValue(HttpHeaders.WWW_AUTHENTICATE).orElse(null));
         assertTrue(response.body().contains("Authentication required"));
     }
+
+    @Test
+    void firewallRejectedPathReturns400InsteadOf401FromErrorDispatch() throws Exception {
+        // The firewall rejects the semicolon with 400, which dispatches to /error and must
+        // stay permitted so the original client error is not replaced by 401.
+        HttpRequest request = HttpRequest.newBuilder(
+                        URI.create("http://localhost:" + port + "/api/v1/leave-types;x=1"))
+                .GET()
+                .build();
+        HttpResponse<String> response = HttpClient.newHttpClient()
+                .send(request, HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(400, response.statusCode(), response.body());
+    }
 }
