@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class LeaveTypeService {
 
+    private static final String DUPLICATE_CODE_CONSTRAINT = "leave_type_code_upper_idx";
+
     private final LeaveTypeRepository leaveTypeRepository;
 
     public LeaveTypeService(LeaveTypeRepository leaveTypeRepository) {
@@ -47,8 +49,21 @@ public class LeaveTypeService {
             // rather than escaping as a raw constraint violation at commit.
             return toResponse(leaveTypeRepository.saveAndFlush(leaveType));
         } catch (DataIntegrityViolationException ex) {
-            throw new DuplicateLeaveTypeCodeException(request.code());
+            if (isDuplicateCodeViolation(ex)) {
+                throw new DuplicateLeaveTypeCodeException(request.code(), ex);
+            }
+            throw ex;
         }
+    }
+
+    private boolean isDuplicateCodeViolation(DataIntegrityViolationException exception) {
+        for (Throwable current = exception; current != null; current = current.getCause()) {
+            if (current instanceof org.hibernate.exception.ConstraintViolationException constraintViolation
+                    && DUPLICATE_CODE_CONSTRAINT.equalsIgnoreCase(constraintViolation.getConstraintName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Transactional

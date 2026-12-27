@@ -6,6 +6,8 @@ import com.leavedesk.leavetype.domain.LeaveTypeNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -15,6 +17,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -30,17 +34,30 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
     @ExceptionHandler({
             MethodArgumentNotValidException.class,
             HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class,
             MissingServletRequestParameterException.class,
             MissingPathVariableException.class,
-            HttpMediaTypeNotSupportedException.class,
             ConstraintViolationException.class
     })
     public ResponseEntity<ProblemDetails> handleBadRequest(Exception ex, HttpServletRequest request) {
         return problem(HttpStatus.BAD_REQUEST, "Request validation failed", request);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ProblemDetails> handleUnsupportedMediaType(
+            HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
+        return problem(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported media type", request);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<ProblemDetails> handleNotAcceptable(
+            HttpMediaTypeNotAcceptableException ex, HttpServletRequest request) {
+        return problem(HttpStatus.NOT_ACCEPTABLE, "Not acceptable", request);
     }
 
     @ExceptionHandler(LeaveTypeCodeImmutableException.class)
@@ -69,6 +86,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ProblemDetails> handleDataIntegrityViolation(
             DataIntegrityViolationException ex, HttpServletRequest request) {
+        logUnexpected(ex, request);
         return problem(HttpStatus.CONFLICT, "Request conflicts with existing data", request);
     }
 
@@ -103,7 +121,17 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetails> handleUnexpected(Exception ex, HttpServletRequest request) {
+        if (ex instanceof ErrorResponse errorResponse
+                && errorResponse.getStatusCode() instanceof HttpStatus status
+                && status.is4xxClientError()) {
+            return problem(status, status.getReasonPhrase(), request);
+        }
+        logUnexpected(ex, request);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", request);
+    }
+
+    private static void logUnexpected(Exception ex, HttpServletRequest request) {
+        log.error("Unexpected error handling {} {}", request.getMethod(), request.getRequestURI(), ex);
     }
 
     private ResponseEntity<ProblemDetails> problem(HttpStatus status, String detail, HttpServletRequest request) {

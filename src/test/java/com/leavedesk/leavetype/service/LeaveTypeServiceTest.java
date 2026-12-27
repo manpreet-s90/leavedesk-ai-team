@@ -2,6 +2,7 @@ package com.leavedesk.leavetype.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -16,9 +17,11 @@ import com.leavedesk.leavetype.domain.LeaveType;
 import com.leavedesk.leavetype.domain.LeaveTypeCodeImmutableException;
 import com.leavedesk.leavetype.domain.LeaveTypeNotFoundException;
 import com.leavedesk.leavetype.repository.LeaveTypeRepository;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -102,12 +105,51 @@ class LeaveTypeServiceTest {
         verify(leaveTypeRepository, never()).saveAndFlush(any());
 
         // A concurrent insert can win the case-insensitive unique index before flush.
+        String violation = "ERROR: duplicate key value violates unique constraint \"leave_type_code_upper_idx\"";
+        DataIntegrityViolationException uniqueViolation = constraintViolation(
+                "leave_type_code_upper_idx", violation, "23505");
         when(leaveTypeRepository.existsByCodeIgnoreCase("SICK")).thenReturn(false);
-        when(leaveTypeRepository.saveAndFlush(any(LeaveType.class)))
-                .thenThrow(new DataIntegrityViolationException("duplicate key value violates unique constraint"));
+        when(leaveTypeRepository.saveAndFlush(any(LeaveType.class))).thenThrow(uniqueViolation);
 
-        assertThrows(DuplicateLeaveTypeCodeException.class,
+        DuplicateLeaveTypeCodeException conflict = assertThrows(DuplicateLeaveTypeCodeException.class,
                 () -> service().create(new LeaveTypeCreateRequest("SICK", "Sick Leave", null)));
+        assertSame(uniqueViolation, conflict.getCause());
+    }
+
+    @Test
+    void createDoesNotTranslateOtherIntegrityViolationToDuplicateCode() {
+        String violation = "ERROR: violates check constraint \"leave_type_name_check\"";
+        DataIntegrityViolationException otherViolation = constraintViolation(
+                "leave_type_name_check", violation, "23514");
+        when(leaveTypeRepository.existsByCodeIgnoreCase("SICK")).thenReturn(false);
+        when(leaveTypeRepository.saveAndFlush(any(LeaveType.class))).thenThrow(otherViolation);
+
+        DataIntegrityViolationException thrown = assertThrows(DataIntegrityViolationException.class,
+                () -> service().create(new LeaveTypeCreateRequest("SICK", "Sick Leave", null)));
+        assertSame(otherViolation, thrown);
+    }
+
+    @Test
+    void createDoesNotTreatUserTextMentioningIndexNameAsDuplicateCode() {
+        String violation = "ERROR: violates check constraint \"leave_type_name_check\" "
+                + "Detail: Failing row contains (SICK, blocked leave_type_code_upper_idx, t)";
+        DataIntegrityViolationException otherViolation = constraintViolation(
+                "leave_type_name_check", violation, "23514");
+        when(leaveTypeRepository.existsByCodeIgnoreCase("SICK")).thenReturn(false);
+        when(leaveTypeRepository.saveAndFlush(any(LeaveType.class))).thenThrow(otherViolation);
+
+        DataIntegrityViolationException thrown = assertThrows(DataIntegrityViolationException.class,
+                () -> service().create(new LeaveTypeCreateRequest(
+                        "SICK", "blocked leave_type_code_upper_idx", null)));
+        assertSame(otherViolation, thrown);
+    }
+
+    private static DataIntegrityViolationException constraintViolation(
+            String constraintName, String message, String sqlState) {
+        return new DataIntegrityViolationException(
+                "could not execute statement [" + message + "]",
+                new ConstraintViolationException(
+                        "could not execute statement", new SQLException(message, sqlState), constraintName));
     }
 
     @Test
