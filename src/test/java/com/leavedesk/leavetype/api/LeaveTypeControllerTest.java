@@ -1,5 +1,9 @@
 package com.leavedesk.leavetype.api;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -15,6 +19,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.leavedesk.error.api.GlobalExceptionHandler;
 import com.leavedesk.leavetype.domain.DuplicateLeaveTypeCodeException;
 import com.leavedesk.leavetype.domain.LeaveTypeCodeImmutableException;
@@ -28,10 +36,12 @@ import java.util.List;
 import java.util.UUID;
 import javax.crypto.KeyGenerator;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.convert.converter.Converter;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -40,6 +50,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @WebMvcTest(LeaveTypeController.class)
 @Import({SecurityConfig.class, GlobalExceptionHandler.class})
@@ -67,6 +78,29 @@ class LeaveTypeControllerTest {
         } catch (Exception ex) {
             throw new IllegalStateException("Unable to generate test signing key", ex);
         }
+    }
+
+    private static ListAppender<ILoggingEvent> attachLogCapture() {
+        Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        root.addAppender(appender);
+        return appender;
+    }
+
+    private static void detachLogCapture(ListAppender<ILoggingEvent> appender) {
+        Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+        root.detachAppender(appender);
+        appender.stop();
+    }
+
+    private static List<ILoggingEvent> loggedThrowables(
+            ListAppender<ILoggingEvent> logs, String throwableMessagePart) {
+        return logs.list.stream()
+                .filter(event -> event.getThrowableProxy() != null)
+                .filter(event -> event.getThrowableProxy().getMessage() != null)
+                .filter(event -> event.getThrowableProxy().getMessage().contains(throwableMessagePart))
+                .toList();
     }
 
     private static JwtRequestPostProcessor jwtWithRoles(String... roles) {
@@ -121,7 +155,7 @@ class LeaveTypeControllerTest {
                                 {"code":"COMPANY","name":"Company Leave","active":true}
                                 """))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", "/api/v1/leave-types/" + createdId))
+                .andExpect(header().doesNotExist("Location"))
                 .andExpect(jsonPath("$.id").value(createdId.toString()))
                 .andExpect(jsonPath("$.code").value("COMPANY"))
                 .andExpect(jsonPath("$.name").value("Company Leave"))
@@ -335,15 +369,105 @@ class LeaveTypeControllerTest {
 
     @Test
     void unexpectedFailureReturnsGeneric500ProblemWithoutLeakingDetails() throws Exception {
-        when(leaveTypeService.list()).thenThrow(new RuntimeException("db-password=super-secret"));
+        RuntimeException failure = new RuntimeException("db-password=super-secret");
+        when(leaveTypeService.list()).thenThrow(failure);
+
+        ListAppender<ILoggingEvent> logs = attachLogCapture();
+        try {
+            mockMvc.perform(get("/api/v1/leave-types").with(jwtWithRoles("EMPLOYEE")))
+                    .andExpect(status().isInternalServerError())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.type").value("about:blank"))
+                    .andExpect(jsonPath("$.title").value("Internal Server Error"))
+                    .andExpect(jsonPath("$.status").value(500))
+                    .andExpect(jsonPath("$.detail").value("An unexpected error occurred"))
+                    .andExpect(jsonPath("$.instance").value("/api/v1/leave-types"))
+                    .andExpect(content().string(not(containsString("super-secret"))));
+        } finally {
+            detachLogCapture(logs);
+        }
+
+        List<ILoggingEvent> exceptionEvents = loggedThrowables(logs, "db-password=super-secret");
+        assertEquals(1, exceptionEvents.size(),
+                "expected the unexpected error to be logged exactly once with its exception");
+        assertEquals(Level.ERROR, exceptionEvents.get(0).getLevel());
+        assertEquals(RuntimeException.class.getName(),
+                exceptionEvents.get(0).getThrowableProxy().getClassName());
+    }
+
+    @Test
+    void frameworkClientErrorWithoutDedicatedHandlerKeepsItsStatus() throws Exception {
+        when(leaveTypeService.list()).thenThrow(new MaxUploadSizeExceededException(1024));
 
         mockMvc.perform(get("/api/v1/leave-types").with(jwtWithRoles("EMPLOYEE")))
-                .andExpect(status().isInternalServerError())
+                .andExpect(status().isPayloadTooLarge())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").value("about:blank"))
-                .andExpect(jsonPath("$.title").value("Internal Server Error"))
-                .andExpect(jsonPath("$.status").value(500))
-                .andExpect(jsonPath("$.detail").value("An unexpected error occurred"))
+                .andExpect(jsonPath("$.title").value("Payload Too Large"))
+                .andExpect(jsonPath("$.status").value(413))
+                .andExpect(jsonPath("$.detail").value("Payload Too Large"))
                 .andExpect(jsonPath("$.instance").value("/api/v1/leave-types"));
+    }
+
+    @Test
+    void createWithUnsupportedContentTypeReturns415Problem() throws Exception {
+        mockMvc.perform(post("/api/v1/hr/leave-types")
+                        .with(jwtWithRoles("HR"))
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("code=COMPANY&name=Company Leave"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("about:blank"))
+                .andExpect(jsonPath("$.title").value("Unsupported Media Type"))
+                .andExpect(jsonPath("$.status").value(415))
+                .andExpect(jsonPath("$.instance").value("/api/v1/hr/leave-types"));
+
+        verify(leaveTypeService, never()).create(any());
+    }
+
+    @Test
+    void getWithUnsupportedAcceptReturns406Problem() throws Exception {
+        when(leaveTypeService.list()).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/leave-types")
+                        .with(jwtWithRoles("EMPLOYEE"))
+                        .accept(MediaType.APPLICATION_XML))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("about:blank"))
+                .andExpect(jsonPath("$.title").value("Not Acceptable"))
+                .andExpect(jsonPath("$.status").value(406))
+                .andExpect(jsonPath("$.instance").value("/api/v1/leave-types"));
+    }
+
+    @Test
+    void otherIntegrityViolationDoesNotReportDuplicateCodeAndIsLogged() throws Exception {
+        String violation = "ERROR: violates check constraint \"leave_type_name_check\"";
+        DataIntegrityViolationException failure = new DataIntegrityViolationException(
+                "could not execute statement [" + violation + "]",
+                new RuntimeException(violation));
+        when(leaveTypeService.create(any(LeaveTypeCreateRequest.class))).thenThrow(failure);
+
+        ListAppender<ILoggingEvent> logs = attachLogCapture();
+        try {
+            mockMvc.perform(post("/api/v1/hr/leave-types")
+                            .with(jwtWithRoles("HR"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"code":"COMPANY","name":"Company Leave"}
+                                    """))
+                    .andExpect(status().isConflict())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.status").value(409))
+                    .andExpect(jsonPath("$.detail").value("Request conflicts with existing data"))
+                    .andExpect(content().string(not(containsString("Leave type code already exists"))));
+        } finally {
+            detachLogCapture(logs);
+        }
+
+        List<ILoggingEvent> exceptionEvents = loggedThrowables(logs, "leave_type_name_check");
+        assertTrue(!exceptionEvents.isEmpty(),
+                "expected the non-duplicate integrity violation to be logged with its exception");
+        assertEquals(Level.ERROR, exceptionEvents.get(0).getLevel());
     }
 }

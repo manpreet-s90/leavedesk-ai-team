@@ -2,9 +2,9 @@ package com.leavedesk.leavetype.api;
 
 import com.leavedesk.leavetype.service.LeaveTypeService;
 import jakarta.validation.Valid;
-import java.net.URI;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,8 +31,7 @@ public class LeaveTypeController {
     public ResponseEntity<LeaveTypeResponse> create(
             @Valid @RequestBody LeaveTypeCreateRequest request) {
         LeaveTypeResponse created = leaveTypeService.create(request);
-        return ResponseEntity.created(URI.create("/api/v1/leave-types/" + created.id()))
-                .body(created);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PutMapping("/api/v1/hr/leave-types/{leaveTypeId}")
