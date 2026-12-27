@@ -21,7 +21,7 @@ Environment variables (names from `docker-compose.yml` and `src/main/resources/a
 - `SPRING_DATASOURCE_PASSWORD` — defaults to `POSTGRES_PASSWORD` or empty.
 - `JWT_ISSUER` — optional issuer check for local test tokens; empty by default.
 - `JWT_JWK_SET_URI` — declared in configuration for future JWKS use; empty by default and not used yet.
-- `JWT_TEST_SIGNING_KEY` — required to start the app; a local HS256 test signing key of at least 32 bytes.
+- `JWT_TEST_SIGNING_KEY` — required to start the app; a local HS256 test signing key of at least 32 bytes. The value is used as plain UTF-8 text and is not decoded from Base64.
 
 Set `POSTGRES_PASSWORD` and `JWT_TEST_SIGNING_KEY` in your shell, then from the project root run:
 
@@ -36,7 +36,7 @@ mvn spring-boot:run
 mvn clean verify
 ```
 
-`clean` removes previously compiled classes and generated files so a stale build cannot hide a problem. Docker must be running because the tests use Testcontainers to start PostgreSQL; without it `mvn clean verify` cannot pass.
+`clean` removes previously compiled classes and generated files so a stale build cannot hide a problem. The suite has 49 tests: 13 unit, 21 `@WebMvcTest`, 6 Testcontainers PostgreSQL and 9 real-HTTP integration tests. Only Docker is needed; the tests set their own database and signing-key properties. Docker must be running because the tests use Testcontainers to start PostgreSQL; without it `mvn clean verify` cannot pass.
 
 ## API
 
@@ -48,14 +48,13 @@ mvn clean verify
 
 ## Known limits
 
-From `docs/runs/SCRUM-5-verification.md`:
+From `docs/runs/SCRUM-5-verification.md` (including the 2026-12-27 results after review):
 
 - There is no real login service yet. Authentication uses a local HS256 test signing key only; the real JWT issuer, claims, and key management remain a decided-later item.
-- No end-to-end HTTP test for create/update happy paths against a real running app: only the repository IT uses real PostgreSQL, controller and security tests use MockMvc, and one real-HTTP IT covers unauthenticated `GET` returning 401.
 - The `mvn spring-boot:run` smoke check and `docker compose up -d` runtime smoke were not re-run in the verification step; runtime smoke was covered by earlier plan steps.
 - Duplicate-create concurrency is covered by a service unit test and a database unique constraint, but there is no multi-threaded integration race test.
 - `active` defaulting is covered at service and controller level; the repository test does not assert a database default beyond `DEFAULT TRUE` in the schema.
-- Overall branch coverage is 58%, below overall line coverage, because error and infrastructure branches outside the SCRUM-5 service gate are not fully exercised. The enforced service line coverage gate (>= 80%) passes at 100%.
+- Overall branch coverage is 76.3% (29/38), below overall line coverage (93.8%), because error and infrastructure branches outside the SCRUM-5 service gate are not fully exercised. The enforced service line coverage gate (>= 80%) passes at 100% (34/34).
 - No deletion endpoint is exposed (405) and migrations do not delete seeded rows, but there is no database-level guard against manual out-of-band deletion.
 
 ## How the AI team works

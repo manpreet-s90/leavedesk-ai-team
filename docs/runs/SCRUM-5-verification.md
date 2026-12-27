@@ -2,7 +2,7 @@
 
 - Date: 2026-12-26
 - Story: SCRUM-5 (Jira) — HR manages leave types
-- Plan: `plans/SCRUM-5.md` (Status: Verified)
+- Plan: `plans/SCRUM-5.md` (Status: In review)
 - Scope verified: LeaveDesk leave-type module only (list/create/update, no delete), JWT role security, RFC 7807 errors, Flyway seed. No production code changed in this step.
 
 ## Commands run (exact)
@@ -105,3 +105,25 @@ diff -r src/main /private/var/folders/zj/1dkf9txs2h928xshfb2318sm0000gn/T/openco
 - Production code (`src/main`) was modified only temporarily for each deliberate break and restored after each break.
 - Final check: `diff -r src/main /private/var/folders/zj/1dkf9txs2h928xshfb2318sm0000gn/T/opencode/leavedesk-scrum5/src-main-backup` => **no differences** (identical).
 - `mvn clean verify` was run after restoration and after adding tests (31 tests, 0 failures, 0 errors, 0 skipped): **BUILD SUCCESS**.
+
+## After the review (2026-12-27)
+
+- Plan status: `plans/SCRUM-5.md` is **In review**.
+- Command run with the Docker variables above: `mvn clean verify`
+- Result: **49 tests, 0 failures, 0 errors, 0 skipped** (`BUILD SUCCESS`).
+
+| Test class | Tests | Type | Notes |
+|---|---:|---|---|
+| `com.leavedesk.leavetype.service.LeaveTypeServiceTest` | 9 | Unit (JUnit 5 + Mockito) | Added non-duplicate integrity and user-text index-name tests. |
+| `com.leavedesk.leavetype.api.LeaveTypeControllerTest` | 16 | `@WebMvcTest` | Added `415`/`406`, framework `4xx`, logging and integrity tests; create asserts no `Location`. |
+| `com.leavedesk.security.api.LeaveTypeSecurityMvcTest` | 5 | `@WebMvcTest` (real security filter chain) | Added authenticated request to an unmatched path returns `403`. |
+| `com.leavedesk.security.api.JwtRoleConverterTest` | 4 | Unit | Added exact role-list and single-string role tests. |
+| `com.leavedesk.leavetype.repository.LeaveTypeRepositoryTest` | 5 | Testcontainers PostgreSQL (`postgres:17-alpine`) | Unchanged. |
+| `com.leavedesk.leavetype.service.LeaveTypeServiceIT` | 1 | Testcontainers PostgreSQL (`@DataJpaTest`) | Added concurrent unique-index violation mapping test. |
+| `com.leavedesk.security.api.AuthenticationHeaderIT` | 2 | Real-HTTP integration (`@SpringBootTest`, random port, Testcontainers) | Added firewall-rejected path returns `400` instead of an error-dispatch `401`. |
+| `com.leavedesk.security.api.SignedTokenIT` | 7 | Real-HTTP integration (`@SpringBootTest`, random port, Testcontainers) | Added signed-token tests: all roles read, HR create/update, non-HR `403`, wrong key/expired/wrong issuer/malformed `401`. |
+
+- JaCoCo check: **PASS**.
+- `com.leavedesk.leavetype.service.LeaveTypeService`: **100.0% line coverage** (34/34 lines covered, 0 missed).
+- Project overall (JaCoCo report): 93.8% line coverage (183/195), 94.4% instruction coverage (789/836), 76.3% branch coverage (29/38).
+- These numbers supersede the old counts where they differ. The old results above are kept unchanged as history. The old limit "no end-to-end HTTP create/update test, only one real-HTTP IT" is solved by `SignedTokenIT`; tests need only Docker, and the signing key is used as plain UTF-8 text, not decoded from Base64.

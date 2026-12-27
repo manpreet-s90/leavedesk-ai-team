@@ -17,7 +17,9 @@
 | Traceability in description | FR-4; SDD §3, §4, §5, §7, §8, §11 |
 | Out of scope in description | Deleting leave types or managing non-leave HR configuration |
 
-The description matches `docs/stories/backlog.md` word for word; all 8 ACs are carried over unedited from the backlog draft.
+The draft description matched `docs/stories/backlog.md` word for word; all 8 ACs were carried over unedited from the backlog draft.
+
+Findings F1–F10 below describe that old draft with 8 ACs. The backlog (`docs/stories/backlog.md`, story 1) now has the 11 refined acceptance criteria listed after the findings.
 
 ## Findings
 
@@ -55,8 +57,8 @@ Only behaviour defined in `docs/sdd.md`, `docs/pdd.md`, and `docs/approvals/LD-1
 These cannot be resolved from `docs/sdd.md`, `docs/pdd.md`, or `docs/approvals/LD-1-sdd-gate.md`; they are not product-behaviour decisions for leave types, but the Planner/Implementer should not invent answers:
 
 1. **RESOLVED by human decision 2 (2026-12-24, `docs/approvals/SCRUM-5-refinement.md`).** Numeric status and error body for non-duplicate errors: every error returns RFC 7807 problem details — validation errors `400 Bad Request`, unknown `leaveTypeId` `404 Not Found`, not authenticated `401 Unauthorized`, authenticated wrong role `403 Forbidden`, duplicate code `409 Conflict`.
-2. **`code` and `name` validation rules and create default.** Allowed characters, case sensitivity of code uniqueness, length limits, and the default `active` value on `POST /api/v1/hr/leave-types` are not specified. Do not add undocumented format constraints.
-3. **Whether `GET /api/v1/leave-types` returns inactive types.** SDD §4 says inactive types "remain available for historical records" and §5 says balance responses return one entry per configured leave type, but §5 does not explicitly state the active filter on the leave-type list endpoint. No refined AC asserts list inclusion for inactive types.
+2. **RESOLVED by human decisions in [docs/approvals/SCRUM-5-plan-decisions.md](../approvals/SCRUM-5-plan-decisions.md) (2026-12-24).** `code` and `name` validation rules and create default: new leave types are active by default; `code` must be upper-case letters and underscores only and is unique ignoring case. No length limits are specified.
+3. **RESOLVED by human decisions in [docs/approvals/SCRUM-5-plan-decisions.md](../approvals/SCRUM-5-plan-decisions.md) (2026-12-24).** Whether `GET /api/v1/leave-types` returns inactive types: it returns all leave types, each with its `active` flag.
 4. **Shared JWT/provisioning client confirmations from gate 1.** SDD §12 items 3, 7, and 8 (employee-to-manager assignment source, manager/HR balance visibility, JWT issuer/login and subject/role claims), plus items 9 and 10 (two-month target firmness, numeric non-functional targets), remain open. They do not change FR-4 behaviour, but integration tests for SCRUM-5 depend on agreeing the JWT role/subject claims and employee mapping.
 5. **RESOLVED by human decision 3 (2026-12-24, `docs/approvals/SCRUM-5-refinement.md`).** Identifier mismatch for traceability — commit messages use `SCRUM-<n>: <imperative summary>`; see Repo consistency below.
 
@@ -68,4 +70,4 @@ These cannot be resolved from `docs/sdd.md`, `docs/pdd.md`, or `docs/approvals/L
 
 ## Verdict
 
-**Ready to plan** — all 8 draft ACs are resolvable from the approved SDD/PDD/gate-1 record via the 11 refined ACs above (with human decisions recorded in `docs/approvals/SCRUM-5-refinement.md`); the remaining "Still open" items are non-blocking conventions and pre-existing gate-1 client confirmations recorded for the Planner.
+**Ready to plan** — the old 8-AC draft is resolvable from the approved SDD/PDD/gate-1 record via the 11 refined ACs above (with human decisions recorded in `docs/approvals/SCRUM-5-refinement.md`); the remaining "Still open" item 4 is a pre-existing gate-1 client confirmation recorded for the Planner.
