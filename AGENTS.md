@@ -11,6 +11,7 @@ Product Analyst → Architect → Story Writer → Story Analyst → Planner →
 ## Human Gates
 
 - Stop for human approval after the SDD.
+- Stop for human approval after the plan, if the plan has open questions.
 - Stop for human approval after PR review.
 - Stop for human approval before deployment.
 
