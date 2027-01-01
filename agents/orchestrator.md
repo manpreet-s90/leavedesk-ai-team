@@ -24,6 +24,7 @@ Coordinate the LeaveDesk delivery pipeline for one Jira story from discovery thr
 - After each stage, write one line in `plans/<story>.md`: date, stage, agent, result, proof.
 - After a failed stage, make one more try with a better task. If it fails again, stop and report.
 - Keep the plan status line current as work moves between roles.
+- You have no shell, so the agents must put their proof into files or into their answer.
 - Pause for human approval after the SDD, after the plan if the plan has open questions, after PR review, and before deployment.
 - Do not skip a failed, blocked, or awaiting-approval stage.
 - Ask for clarification rather than inventing requirements.
