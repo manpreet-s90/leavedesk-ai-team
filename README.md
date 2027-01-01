@@ -15,7 +15,9 @@ Environment variables (names from `docker-compose.yml` and `src/main/resources/a
 - `POSTGRES_PASSWORD` — required by `docker-compose.yml`, no default.
 - `POSTGRES_DB` — default `leavedesk`.
 - `POSTGRES_USER` — default `leavedesk`.
-- `POSTGRES_PORT` — default `5432`.
+- `POSTGRES_PORT` — default `5432`; published only on `127.0.0.1`.
+- `APP_PORT` — default `8080`; published only on `127.0.0.1` for the `app` profile.
+- `APP_VERSION` — Docker image tag for the `app` profile, default `local` (image `leavedesk:${APP_VERSION:-local}`).
 - `SPRING_DATASOURCE_URL` — default `jdbc:postgresql://localhost:5432/leavedesk`.
 - `SPRING_DATASOURCE_USERNAME` — defaults to `POSTGRES_USER` or `leavedesk`.
 - `SPRING_DATASOURCE_PASSWORD` — defaults to `POSTGRES_PASSWORD` or empty.
@@ -29,6 +31,18 @@ Set `POSTGRES_PASSWORD` and `JWT_TEST_SIGNING_KEY` in your shell, then from the 
 docker compose up -d
 mvn spring-boot:run
 ```
+
+## Run it in Docker
+
+Set `POSTGRES_PASSWORD` and `JWT_TEST_SIGNING_KEY` (PostgreSQL requires a password; Compose passes an empty signing key when `JWT_TEST_SIGNING_KEY` is unset, and the app itself refuses to start without a key of at least 32 bytes), then build and start the app with the database:
+
+```sh
+docker compose --profile app up -d --build
+```
+
+The app listens only on `127.0.0.1:8080` (override with `APP_PORT`), the database only on `127.0.0.1:5432` (override with `POSTGRES_PORT`), and the app waits for a healthy PostgreSQL. The image is named `leavedesk:${APP_VERSION:-local}` (override with `APP_VERSION`). Without the `app` profile, `docker compose up -d` starts only the database and needs only `POSTGRES_PASSWORD`. The multi-stage `Dockerfile` runs the app as a non-root user and ships neither source code nor Git history.
+
+An automatic build (`.github/workflows/build.yml`) runs `mvn -B clean verify` on every pull request to `main` and every push to `main`.
 
 ## Run the tests
 
