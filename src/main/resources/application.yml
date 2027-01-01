@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: leavedesk
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/leavedesk}
+    username: ${SPRING_DATASOURCE_USERNAME:${POSTGRES_USER:leavedesk}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${POSTGRES_PASSWORD:}}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+# Local test-token verification only; real issuer and key management to be decided.
+leavedesk:
+  security:
+    jwt:
+      issuer: ${JWT_ISSUER:}
+      jwk-set-uri: ${JWT_JWK_SET_URI:}
+      test-signing-key: ${JWT_TEST_SIGNING_KEY:}
