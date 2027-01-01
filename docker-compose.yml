@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-leavedesk}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the environment}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - leavedesk-postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -15,6 +15,22 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  app:
+    profiles: ["app"]
+    build: .
+    image: leavedesk:${APP_VERSION:-local}
+    container_name: leavedesk-app
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-leavedesk}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-leavedesk}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the environment}
+      JWT_TEST_SIGNING_KEY: ${JWT_TEST_SIGNING_KEY:-}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   leavedesk-postgres-data:
