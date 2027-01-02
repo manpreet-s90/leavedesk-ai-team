@@ -1,5 +1,7 @@
 package com.leavedesk.error.api;
 
+import com.leavedesk.holiday.domain.DuplicateHolidayDateException;
+import com.leavedesk.holiday.domain.HolidayNotFoundException;
 import com.leavedesk.leavetype.domain.DuplicateLeaveTypeCodeException;
 import com.leavedesk.leavetype.domain.LeaveTypeCodeImmutableException;
 import com.leavedesk.leavetype.domain.LeaveTypeNotFoundException;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.MissingPathVariableException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -42,7 +45,8 @@ public class GlobalExceptionHandler {
             MethodArgumentTypeMismatchException.class,
             MissingServletRequestParameterException.class,
             MissingPathVariableException.class,
-            ConstraintViolationException.class
+            ConstraintViolationException.class,
+            HandlerMethodValidationException.class
     })
     public ResponseEntity<ProblemDetails> handleBadRequest(Exception ex, HttpServletRequest request) {
         return problem(HttpStatus.BAD_REQUEST, "Request validation failed", request);
@@ -72,6 +76,12 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, "Leave type not found", request);
     }
 
+    @ExceptionHandler(HolidayNotFoundException.class)
+    public ResponseEntity<ProblemDetails> handleHolidayNotFound(
+            HolidayNotFoundException ex, HttpServletRequest request) {
+        return problem(HttpStatus.NOT_FOUND, "Holiday not found", request);
+    }
+
     @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
     public ResponseEntity<ProblemDetails> handleNoResource(Exception ex, HttpServletRequest request) {
         return problem(HttpStatus.NOT_FOUND, "Resource not found", request);
@@ -81,6 +91,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetails> handleDuplicateCode(
             DuplicateLeaveTypeCodeException ex, HttpServletRequest request) {
         return problem(HttpStatus.CONFLICT, "Leave type code already exists", request);
+    }
+
+    @ExceptionHandler(DuplicateHolidayDateException.class)
+    public ResponseEntity<ProblemDetails> handleDuplicateHolidayDate(
+            DuplicateHolidayDateException ex, HttpServletRequest request) {
+        return problem(HttpStatus.CONFLICT, "Holiday date already exists", request);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
