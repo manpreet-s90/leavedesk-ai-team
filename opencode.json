@@ -1,8 +1,38 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "permission": {
-    "bash": "allow",
-    "edit": "allow"
+  "permissions": [
+    { "action": "shell", "resource": "*", "effect": "allow" },
+    { "action": "edit", "resource": "*", "effect": "allow" },
+    { "action": "shell", "resource": "git push *", "effect": "ask" },
+    { "action": "shell", "resource": "gh pr merge *", "effect": "ask" },
+    { "action": "shell", "resource": "git push --force*", "effect": "deny" },
+    { "action": "shell", "resource": "git push *--force*", "effect": "deny" },
+    { "action": "shell", "resource": "git push -*f*", "effect": "deny" },
+    { "action": "shell", "resource": "git push * -*f*", "effect": "deny" }
+  ],
+  "agents": {
+    "orchestrator": {
+      "permissions": [
+        { "action": "shell", "resource": "*", "effect": "deny" },
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "edit", "resource": "plans/**", "effect": "allow" },
+        { "action": "subagent", "resource": "*", "effect": "deny" },
+        { "action": "subagent", "resource": "product-analyst", "effect": "allow" },
+        { "action": "subagent", "resource": "architect", "effect": "allow" },
+        { "action": "subagent", "resource": "story-writer", "effect": "allow" },
+        { "action": "subagent", "resource": "story-analyst", "effect": "allow" },
+        { "action": "subagent", "resource": "planner", "effect": "allow" },
+        { "action": "subagent", "resource": "implementer", "effect": "allow" },
+        { "action": "subagent", "resource": "test-writer", "effect": "allow" },
+        { "action": "subagent", "resource": "test-runner", "effect": "allow" },
+        { "action": "subagent", "resource": "doc-writer", "effect": "allow" },
+        { "action": "subagent", "resource": "git-agent", "effect": "allow" },
+        { "action": "subagent", "resource": "pr-author", "effect": "allow" },
+        { "action": "subagent", "resource": "pr-reviewer", "effect": "allow" },
+        { "action": "subagent", "resource": "review-fixer", "effect": "allow" },
+        { "action": "subagent", "resource": "deployer", "effect": "allow" }
+      ]
+    }
   },
   "mcp": {
     "atlassian": { "type": "remote", "url": "https://mcp.atlassian.com/v2/mcp", "enabled": true }

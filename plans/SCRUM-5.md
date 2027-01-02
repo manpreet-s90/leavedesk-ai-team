@@ -1,6 +1,6 @@
 # Implementation Plan — SCRUM-5: HR manages leave types
 
-Status: In review
+Status: Done — deployed locally (2027-01-01, Docker; see `docs/runs/SCRUM-5-deployment.md`)
 Pull request: #1 — https://github.com/manpreet-s90/leavedesk-ai-team/pull/1
 
 **Story:** SCRUM-5 (Jira, 11 refined acceptance criteria, updated 2026-12-24)
