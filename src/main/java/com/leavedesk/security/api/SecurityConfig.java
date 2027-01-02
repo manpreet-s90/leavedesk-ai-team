@@ -91,6 +91,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/leave-types")
                             .hasAnyRole("EMPLOYEE", "MANAGER", "HR")
                         .requestMatchers("/api/v1/hr/leave-types/**").hasRole("HR")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/holidays")
+                            .hasAnyRole("EMPLOYEE", "MANAGER", "HR")
+                        .requestMatchers("/api/v1/hr/holidays/**").hasRole("HR")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .authenticationEntryPoint(authenticationEntryPoint)
